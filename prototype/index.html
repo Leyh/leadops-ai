@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A clickable sales workspace prototype for residential solar enquiries.">
+  <meta name="theme-color" content="#eef2f6">
+  <title>LeadOps AI | Solar Sales Workspace</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#inbox" aria-label="LeadOps AI inbox">
+        <span class="brand-mark" aria-hidden="true">☼</span>
+        <span>LeadOps <b>AI</b><small>Solar sales workspace</small></span>
+      </a>
+      <nav class="main-nav" aria-label="Workspace">
+        <button class="nav-link" type="button" data-view="inbox" aria-current="page">Lead inbox</button>
+        <button class="nav-link" type="button" data-view="activity">Activity</button>
+      </nav>
+      <div class="top-actions">
+        <label class="theme-picker">
+          <span>Theme</span>
+          <select id="theme-select">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <span class="demo-pill">Demo data</span>
+        <button class="text-button reset" type="button" id="reset">Reset</button>
+      </div>
+    </div>
+  </header>
+  <main class="workspace" id="workspace" tabindex="-1">
+    <div class="page-head">
+      <div>
+        <h1 id="page-title">Lead inbox</h1>
+        <p id="page-description">Qualify enquiries, review call evidence, and book roof surveys.</p>
+      </div>
+      <button class="button primary" type="button" id="add-lead"><span aria-hidden="true">+</span> Add demo lead</button>
+    </div>
+    <div class="metrics" id="metrics" aria-label="Lead totals"></div>
+    <div class="split" id="split">
+      <section class="panel lead-panel" aria-labelledby="queue-title">
+        <div id="queue-content"></div>
+      </section>
+      <aside class="panel detail-panel" id="detail" aria-label="Selected lead"></aside>
+    </div>
+  </main>
+  <dialog id="action-dialog" aria-labelledby="dialog-title">
+    <form id="action-form">
+      <header class="dialog-head">
+        <div><h2 id="dialog-title"></h2><p id="dialog-description"></p></div>
+        <button type="button" id="close-dialog" class="icon-button" aria-label="Close dialog">×</button>
+      </header>
+      <div id="dialog-fields" class="dialog-fields"></div>
+      <footer class="dialog-foot">
+        <button type="button" class="button secondary" id="cancel-dialog">Cancel</button>
+        <button class="button primary" type="submit" id="dialog-submit">Save</button>
+      </footer>
+    </form>
+  </dialog>
+  <div id="notice" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,273 @@
+{
+  "name": "LeadOps AI - upload confirmed survey",
+  "nodes": [
+    {
+      "id": "2cfe50e1-8e44-4d37-8bbc-e3b9f91a337f",
+      "name": "Upload confirmed survey",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "none",
+        "formTitle": "Sync a confirmed LeadOps survey",
+        "formDescription": "Upload the review export and enter the IDs returned by your synthetic lead intake test.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Confirmed survey JSON",
+              "fieldName": "review_file",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".json",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "HubSpot demo contact ID",
+              "fieldName": "contact_id",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "HubSpot demo task ID",
+              "fieldName": "task_id",
+              "fieldType": "text",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "e9c2e2eb-0e42-4075-919a-8e78490b5c37"
+    },
+    {
+      "id": "f5558037-ff94-4f30-a496-2f803fb1ba26",
+      "name": "Confirmed demo review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const fields = $input.first().json;\nif (!$input.first().binary?.review_file) throw new Error(\"Upload confirmed-survey.json.\");\nconst file = await this.helpers.getBinaryDataBuffer(0, \"review_file\");\nif (file.length > 128 * 1024) throw new Error(\"Upload a review JSON file under 128 KiB.\");\nlet exported;\ntry {\n  exported = JSON.parse(file.toString(\"utf8\").replace(/^\\uFEFF/, \"\"));\n} catch {\n  throw new Error(\"The uploaded file is not valid review JSON.\");\n}\nconst contactId = String(fields.contact_id ?? \"\").trim();\nif (exported?.hubspot_contact_id != null && String(exported.hubspot_contact_id) !== contactId) {\n  throw new Error(\"The HubSpot contact ID does not match the review export.\");\n}\nif (typeof exported?.survey?.confirmed_by_manager_at !== \"string\" ||\n    !Number.isFinite(Date.parse(exported.survey.confirmed_by_manager_at))) {\n  throw new Error(\"The review must have a manager confirmation timestamp.\");\n}\nconst review = {\n  review_status: exported.review_status,\n  contact_id: contactId,\n  task_id: String(fields.task_id ?? \"\").trim(),\n  date: exported.survey.date,\n  time: exported.survey.time,\n  time_zone: exported.survey.time_zone,\n};\nif (review.review_status !== \"survey_confirmed\" ||\n    !/^\\d+$/.test(review.contact_id) || !/^\\d+$/.test(review.task_id) ||\n    !/^\\d{4}-\\d{2}-\\d{2}$/.test(review.date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(review.time) ||\n    review.time_zone !== \"Europe/Kyiv\") {\n  throw new Error(\"Enter a confirmed demo review, valid HubSpot IDs and a Kyiv date and time.\");\n}\nif (review.contact_id === review.task_id) {\n  throw new Error(\"The HubSpot contact ID and task ID are the same. Enter the separate task ID returned by lead intake.\");\n}\nconst date = new Date(review.date + \"T00:00:00Z\");\nif (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== review.date) {\n  throw new Error(\"Survey date is invalid.\");\n}\nreturn [{json:review}];"
+      }
+    },
+    {
+      "id": "3338e563-0683-46a1-8319-4e29f38189a9",
+      "name": "Read demo contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/contacts/\" + $json.contact_id + \"?properties=email\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "c9df7075-8b9f-4a69-898a-dceaf684794f",
+      "name": "Read demo task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/tasks/\" + $(\"Confirmed demo review\").first().json.task_id + \"?properties=hs_task_subject,hs_task_body&associations=contacts\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "de673df2-92c2-4583-9808-e7eebd6dcf16",
+      "name": "Check task and prepare update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const review = $(\"Confirmed demo review\").first().json;\nconst contact = $(\"Read demo contact\").first().json;\nconst task = $json;\nconst email = contact.properties?.email ?? \"\";\nconst submission = /^leadops-(form-[a-f0-9]{24})@example\\.com$/.exec(email)?.[1];\nconst links = task.associations?.contacts;\nif (!submission || contact.archived || String(contact.id) !== review.contact_id ||\n    task.archived || String(task.id) !== review.task_id || links?.paging?.next ||\n    !Array.isArray(links?.results) || links.results.length !== 1 ||\n    String(links.results[0].id) !== review.contact_id ||\n    task.properties?.hs_task_subject !== \"[LeadOps \" + submission + \"] First contact\") {\n  throw new Error(\"The task does not belong to the expected synthetic LeadOps contact.\");\n}\nconst body = task.properties.hs_task_body;\nif (typeof body !== \"string\" || !body.includes(\"Submission: \" + submission)) {\n  throw new Error(\"The existing task body is missing the LeadOps submission marker.\");\n}\nconst marker = \"LeadOps AI survey confirmation (demo):\";\nconst line = marker + \" \" + review.date + \" \" + review.time + \" \" + review.time_zone;\nif (body.includes(marker) && !body.includes(line)) {\n  throw new Error(\"A different survey confirmation already exists on this task.\");\n}\nconst should_update = !body.includes(line);\nreturn [{json:{task_id:review.task_id, should_update, expected_line:line,\n  body:should_update ? body + \"\\n\\n\" + line : body}}];"
+      }
+    },
+    {
+      "id": "1b7e3c55-58b3-491b-9029-ed4ba41b4d06",
+      "name": "Task needs update",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "38d8a685-7e19-4f99-91e2-eecc724cad4c",
+              "leftValue": "={{ $json.should_update }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a89f4370-55f0-4165-84fb-310ae7794302",
+      "name": "Update demo task body",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -120
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/tasks/\" + $json.task_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { hs_task_body: $json.body } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "35151715-6ad4-4620-ac4f-9a4ff82f1e39",
+      "name": "Verify confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const change = $(\"Check task and prepare update\").first().json;\nif (change.should_update && (String($json.id) !== change.task_id ||\n    !$json.properties?.hs_task_body?.includes(change.expected_line))) {\n  throw new Error(\"HubSpot did not return the expected survey confirmation.\");\n}\nreturn [{json:{status:change.should_update ? \"updated\" : \"already_synced\",\n  task_id:change.task_id, confirmation:change.expected_line}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Confirmed demo review": {
+      "main": [
+        [
+          {
+            "node": "Read demo contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read demo contact": {
+      "main": [
+        [
+          {
+            "node": "Read demo task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read demo task": {
+      "main": [
+        [
+          {
+            "node": "Check task and prepare update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check task and prepare update": {
+      "main": [
+        [
+          {
+            "node": "Task needs update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task needs update": {
+      "main": [
+        [
+          {
+            "node": "Update demo task body",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update demo task body": {
+      "main": [
+        [
+          {
+            "node": "Verify confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload confirmed survey": {
+      "main": [
+        [
+          {
+            "node": "Confirmed demo review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "active": false
+}

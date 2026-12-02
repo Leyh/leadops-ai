@@ -1,0 +1,41 @@
+{
+  "utterances": [
+    {
+      "channel": 0,
+      "start": 0,
+      "end": 5.4,
+      "transcript": "Hi, this is LeadOps Solar. Are you still interested in rooftop solar?"
+    },
+    {
+      "channel": 1,
+      "start": 6.4,
+      "end": 14.4,
+      "transcript": "Yes, I'm interested. I own a detached house in Lviv, and the roof is south-facing."
+    },
+    {
+      "channel": 0,
+      "start": 15.5,
+      "end": 19.5,
+      "transcript": "Would you like a roof survey? What time works for you?"
+    },
+    {
+      "channel": 1,
+      "start": 20.4,
+      "end": 27.8,
+      "transcript": "Thursday after five in the afternoon could work. Please confirm the exact time with me first."
+    },
+    {
+      "channel": 1,
+      "start": 28.9,
+      "end": 32.4,
+      "transcript": "I'd like to know whether the survey costs anything."
+    }
+  ],
+  "model_output": {
+    "interest": { "value": "Interested in rooftop solar.", "evidence_id": 2 },
+    "property": { "value": "Owns a detached house in Lviv with a south-facing roof.", "evidence_id": 2 },
+    "survey_availability": { "value": "Thursday after 5 p.m. could work. The exact time is unconfirmed.", "evidence_id": 4 },
+    "concern": { "value": "Wants to know whether the survey has a fee.", "evidence_id": 5 },
+    "next_action": { "value": "Offer a specific survey time on Thursday after 5 p.m. and ask for confirmation.", "evidence_id": 4 }
+  }
+}

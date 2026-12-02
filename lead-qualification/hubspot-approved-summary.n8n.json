@@ -1,0 +1,275 @@
+{
+  "name": "LeadOps AI - sync approved call summary",
+  "nodes": [
+    {
+      "id": "a35b43be-0ea7-41f4-bc76-4d15b9a5d163",
+      "name": "Receive manager confirmation",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "path": "leadops-approved-call-summary",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "e98988b1-0824-412e-a6cf-990a0b36bc05"
+    },
+    {
+      "id": "42bb4c60-2437-4bcc-bdd3-e27d30f65a4e",
+      "name": "Confirmed demo review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nconst { submission_id, contact_id, task_id, summary, summary_id } = body ?? {};\nif (typeof submission_id !== \"string\" || !/^form-[a-f0-9]{24}$/.test(submission_id) ||\n    typeof contact_id !== \"string\" || !/^\\d+$/.test(contact_id) ||\n    typeof task_id !== \"string\" || !/^\\d+$/.test(task_id) || contact_id === task_id ||\n    typeof summary_id !== \"string\" || !/^[a-f0-9]{64}$/.test(summary_id) ||\n    typeof summary !== \"string\" || !summary.trim() || summary.length > 6000 || /[<>\\r]/.test(summary)) {\n  throw new Error(\"Invalid approved call summary.\");\n}\nreturn [{json:{submission_id, contact_id, task_id, summary, summary_id}}];"
+      }
+    },
+    {
+      "id": "1d960dc9-396b-499e-a54b-488e50d8ba27",
+      "name": "Read demo contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/contacts/\" + $json.contact_id + \"?properties=email\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "1a83f10e-0a81-41de-b99c-8f5f178cb64f",
+      "name": "Read demo task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/tasks/\" + $(\"Confirmed demo review\").first().json.task_id + \"?properties=hs_task_subject,hs_task_body&associations=contacts\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "cda16b78-a1f3-4c9c-9981-3f311db48ba4",
+      "name": "Check task and prepare update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const review = $(\"Confirmed demo review\").first().json;\nconst contact = $(\"Read demo contact\").first().json;\nconst task = $json;\nconst email = contact.properties?.email ?? \"\";\nconst submission = /^leadops-(form-[a-f0-9]{24})@example\\.com$/.exec(email)?.[1];\nconst links = task.associations?.contacts;\nif (!submission || submission !== review.submission_id || contact.archived || String(contact.id) !== review.contact_id ||\n    task.archived || String(task.id) !== review.task_id || links?.paging?.next ||\n    !Array.isArray(links?.results) || links.results.length !== 1 ||\n    String(links.results[0].id) !== review.contact_id ||\n    task.properties?.hs_task_subject !== \"[LeadOps \" + submission + \"] First contact\") {\n  throw new Error(\"The task does not belong to the expected synthetic LeadOps contact.\");\n}\nconst body = task.properties.hs_task_body;\nif (typeof body !== \"string\" || !body.includes(\"Submission: \" + submission)) {\n  throw new Error(\"The existing task body is missing the LeadOps submission marker.\");\n}\nconst header = \"LeadOps AI approved call summary (demo)\";\nconst footer = \"End of LeadOps AI approved call summary\";\nconst block = [header, review.summary, footer].join(\"\\n\");\nconst normalizedBody = body.replace(/\\r\\n/g, \"\\n\");\nconst lines = normalizedBody.split(\"\\n\");\nconst existing = lines.filter(line => line === header || line === footer);\nconst exactBlock = (\"\\n\" + normalizedBody + \"\\n\").includes(\"\\n\" + block + \"\\n\");\nconst conflict = existing.length > 0 && (existing.length !== 2 || !exactBlock);\nconst should_update = existing.length === 0;\nreturn [{json:{task_id:review.task_id, summary_id:review.summary_id, should_update, conflict, block,\n  body:should_update ? body + \"\\n\\n\" + block : body}}];"
+      }
+    },
+    {
+      "id": "5f564d5e-5b47-43c6-a213-44c2416599e6",
+      "name": "Task needs update",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "38d8a685-7e19-4f99-91e2-eecc724cad4c",
+              "leftValue": "={{ $json.should_update }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "817dfb7a-a31d-40ea-aa7d-30cbd2691d14",
+      "name": "Update demo task body",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -120
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/tasks/\" + $json.task_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { hs_task_body: $json.body } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "08e1245f-ebb4-4080-aeed-0d1382fdf5e0",
+      "name": "Verify confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const change = $(\"Check task and prepare update\").first().json;\nif (change.should_update && (String($json.id) !== change.task_id ||\n    !$json.properties?.hs_task_body?.replace(/\\r\\n/g, \"\\n\").includes(change.block))) {\n  throw new Error(\"HubSpot did not return the approved summary.\");\n}\nconst status = change.conflict ? \"conflict\" : change.should_update ? \"updated\" : \"already_synced\";\nreturn [{json:{status, task_id:change.task_id, summary_id:change.summary_id}}];"
+      }
+    },
+    {
+      "id": "cd14f4ed-c036-49f5-af7f-36ce36e6e50e",
+      "name": "Return survey sync result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1780,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Confirmed demo review": {
+      "main": [
+        [
+          {
+            "node": "Read demo contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read demo contact": {
+      "main": [
+        [
+          {
+            "node": "Read demo task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read demo task": {
+      "main": [
+        [
+          {
+            "node": "Check task and prepare update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check task and prepare update": {
+      "main": [
+        [
+          {
+            "node": "Task needs update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task needs update": {
+      "main": [
+        [
+          {
+            "node": "Update demo task body",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update demo task body": {
+      "main": [
+        [
+          {
+            "node": "Verify confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive manager confirmation": {
+      "main": [
+        [
+          {
+            "node": "Confirmed demo review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify confirmation": {
+      "main": [
+        [
+          {
+            "node": "Return survey sync result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "active": false
+}

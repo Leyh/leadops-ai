@@ -1,0 +1,382 @@
+{
+  "name": "LeadOps AI - solar enquiry webhook",
+  "nodes": [
+    {
+      "id": "53829e14-1dd4-47ed-96a6-376e99f0ed3c",
+      "name": "Receive solar enquiry",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadops-solar-enquiry",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "57e2acba-4c41-4da0-8834-970560e7c066"
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf11",
+      "name": "Prepare solar enquiry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        220
+      ],
+      "parameters": {
+        "jsCode": "const { submission_id, city, source } = $json.body ?? {};\nconst channels = {\"meta\": \"paid_social\", \"google\": \"cpc\", \"tiktok\": \"paid_social\", \"youtube\": \"paid_video\", \"organic_search\": \"organic\", \"organic_social\": \"social\", \"referral\": \"referral\", \"email\": \"email\", \"direct\": \"none\"};\nif (typeof submission_id !== \"string\" || !/^form-[a-f0-9]{24}$/.test(submission_id) ||\n    ![\"Lviv\", \"Kyiv\", \"Bucha\", \"Bila Tserkva\", \"Cherkasy\", \"Chernihiv\", \"Chernivtsi\", \"Dnipro\", \"Ivano-Frankivsk\", \"Kharkiv\", \"Khmelnytskyi\", \"Kropyvnytskyi\", \"Lutsk\", \"Mykolaiv\", \"Odesa\", \"Poltava\", \"Rivne\", \"Sumy\", \"Ternopil\", \"Uzhhorod\", \"Vinnytsia\", \"Zaporizhzhia\", \"Zhytomyr\"].includes(city) || typeof source !== \"string\" || !Object.hasOwn(channels, source)) {\n  throw new Error(\"Invalid synthetic solar enquiry.\");\n}\nconst enquiry = {\n  submission_id,\n  firstname: \"LeadOps\",\n  lastname: \"Solar Demo\",\n  email: \"leadops-\" + submission_id + \"@example.com\",\n  phone: \"+12025550148\",\n  city,\n  utm_source: source,\n  utm_medium: channels[source],\n  utm_campaign: \"solar_\" + city.toLowerCase().replace(/ /g, \"_\") + \"_demo\",\n};\nreturn [{ json: {\n  enquiry,\n  task_subject: \"[LeadOps \" + submission_id + \"] First contact\",\n  task_body: [\n    \"Synthetic enquiry for a roof solar installation.\",\n    \"Action: confirm interest and offer a roof survey.\",\n    \"Submission: \" + submission_id,\n    \"UTM source: \" + enquiry.utm_source,\n    \"UTM medium: \" + enquiry.utm_medium,\n    \"UTM campaign: \" + enquiry.utm_campaign,\n  ].join(\"\\n\"),\n} }];"
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf12",
+      "name": "Upsert contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        220
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/batch/upsert",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const { email, firstname, lastname, phone, city } = $json.enquiry;\n  return { inputs: [{ id: email, idProperty: \"email\", properties: { email, firstname, lastname, phone, city } }] };\n})() }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf13",
+      "name": "List contact tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        220
+      ],
+      "parameters": {
+        "url": "={{ (() => {\n  const id = $json.results?.[0]?.id;\n  if ($json.results?.length !== 1 || !/^\\d+$/.test(String(id)) || $json.numErrors || $json.errors?.length) {\n    throw new Error(\"HubSpot did not confirm a single contact.\");\n  }\n  return \"https://api.hubapi.com/crm/v4/objects/contacts/\" + id + \"/associations/tasks?limit=100\";\n})() }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf14",
+      "name": "Check task IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        220
+      ],
+      "parameters": {
+        "jsCode": "const contact = $(\"Upsert contact\").first().json;\nconst contactId = contact.results[0].id;\n\nconst response = $input.first().json;\nif (!Array.isArray(response.results) || response.paging?.next) {\n  throw new Error(\"Unable to verify all task associations. Check the contact in HubSpot.\");\n}\nconst taskIds = response.results.map(item => item.toObjectId);\nif (taskIds.some(id => !/^\\d+$/.test(String(id)) || (typeof id === \"number\" && !Number.isSafeInteger(id))) || taskIds.length > 100) {\n  throw new Error(\"Unexpected task association IDs from HubSpot.\");\n}\nreturn [{ json: { contact_id: String(contactId), task_ids: [...new Set(taskIds.map(String))] } }];"
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf15",
+      "name": "Has linked tasks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf15",
+              "leftValue": "={{ $json.task_ids.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf16",
+      "name": "Read linked tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/tasks/batch/read",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ inputs: $json.task_ids.map(id => ({ id })), properties: [\"hs_task_subject\"] }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf17",
+      "name": "Find matching task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const checked = $(\"Check task IDs\").first().json;\nconst subject = $(\"Prepare solar enquiry\").first().json.task_subject;\nconst response = $input.first().json;\nif (\n  !Array.isArray(response.results) ||\n  response.numErrors ||\n  response.errors?.length ||\n  response.results.length !== checked.task_ids.length ||\n  response.results.some(task => !checked.task_ids.includes(String(task.id)))\n) {\n  throw new Error(\"Unable to verify all existing tasks. Check the contact in HubSpot.\");\n}\nconst matches = response.results.filter(task => !task.archived && task.properties?.hs_task_subject === subject);\nif (matches.length > 1) {\n  throw new Error(\"Multiple matching demo tasks already exist. Check the contact in HubSpot.\");\n}\nreturn [{ json: { task_id: matches.length ? String(matches[0].id) : null } }];"
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf18",
+      "name": "Task already exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf18",
+              "leftValue": "={{ $json.task_id !== null }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf19",
+      "name": "Create follow-up task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        290
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/tasks",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const lead = $(\"Prepare solar enquiry\").first().json;\n  const contactId = $(\"Check task IDs\").first().json.contact_id;\n  return {\n    properties: {\n      hs_timestamp: new Date(Date.now() + 86400000).toISOString(),\n      hs_task_subject: lead.task_subject,\n      hs_task_body: lead.task_body,\n      hs_task_status: \"NOT_STARTED\",\n      hs_task_type: \"CALL\",\n    },\n    associations: [{\n      to: { id: contactId },\n      types: [{ associationCategory: \"HUBSPOT_DEFINED\", associationTypeId: 204 }],\n    }],\n  };\n})() }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "2af0b275-c12e-4d05-a08f-6b3f8609cf1a",
+      "name": "Report result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst taskId = data.id ?? data.task_id;\nif (!taskId) throw new Error(\"HubSpot did not return a confirmed task ID.\");\nreturn [{\n  json: {\n    hubspot_contact_id: $(\"Check task IDs\").first().json.contact_id,\n    hubspot_task_id: String(taskId),\n    task_action: data.id ? \"created\" : \"reused\",\n  },\n}];"
+      }
+    },
+    {
+      "id": "785892d8-7573-43bc-a38b-6705256a87cd",
+      "name": "Return CRM result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2420,
+        140
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Upsert contact": {
+      "main": [
+        [
+          {
+            "node": "List contact tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List contact tasks": {
+      "main": [
+        [
+          {
+            "node": "Check task IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check task IDs": {
+      "main": [
+        [
+          {
+            "node": "Has linked tasks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has linked tasks?": {
+      "main": [
+        [
+          {
+            "node": "Read linked tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create follow-up task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read linked tasks": {
+      "main": [
+        [
+          {
+            "node": "Find matching task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find matching task": {
+      "main": [
+        [
+          {
+            "node": "Task already exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task already exists?": {
+      "main": [
+        [
+          {
+            "node": "Report result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create follow-up task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create follow-up task": {
+      "main": [
+        [
+          {
+            "node": "Report result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive solar enquiry": {
+      "main": [
+        [
+          {
+            "node": "Prepare solar enquiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare solar enquiry": {
+      "main": [
+        [
+          {
+            "node": "Upsert contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report result": {
+      "main": [
+        [
+          {
+            "node": "Return CRM result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

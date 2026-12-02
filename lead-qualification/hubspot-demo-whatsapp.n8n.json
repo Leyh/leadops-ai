@@ -1,0 +1,275 @@
+{
+  "name": "LeadOps AI - sync sample WhatsApp history",
+  "nodes": [
+    {
+      "id": "8244d8f4-f902-40ba-82fa-d4bd9d37aa8b",
+      "name": "Receive sample history approval",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "path": "leadops-demo-whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "2b04076e-679c-464d-b0d9-071b6cd74345"
+    },
+    {
+      "id": "2c401aec-b09f-4f66-940b-2cec141ab3c6",
+      "name": "Confirmed demo review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nconst { submission_id, contact_id, task_id, summary, summary_id } = body ?? {};\nif (typeof submission_id !== \"string\" || !/^form-[a-f0-9]{24}$/.test(submission_id) ||\n    typeof contact_id !== \"string\" || !/^\\d+$/.test(contact_id) ||\n    typeof task_id !== \"string\" || !/^\\d+$/.test(task_id) || contact_id === task_id ||\n    typeof summary_id !== \"string\" || !/^[a-f0-9]{64}$/.test(summary_id) ||\n    typeof summary !== \"string\" || !summary.trim() || summary.length > 6000 || /[<>\\r]/.test(summary)) {\n  throw new Error(\"Invalid sample WhatsApp history.\");\n}\nreturn [{json:{submission_id, contact_id, task_id, summary, summary_id}}];"
+      }
+    },
+    {
+      "id": "063c5755-42c8-46e9-a6f2-d05dd0a928ce",
+      "name": "Read demo contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/contacts/\" + $json.contact_id + \"?properties=email\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "137c4420-e4b1-447a-9a40-9a02158dfcc5",
+      "name": "Read demo task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/tasks/\" + $(\"Confirmed demo review\").first().json.task_id + \"?properties=hs_task_subject,hs_task_body&associations=contacts\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "f4f98785-77bb-4479-83f6-092066b62c74",
+      "name": "Check task and prepare update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const review = $(\"Confirmed demo review\").first().json;\nconst contact = $(\"Read demo contact\").first().json;\nconst task = $json;\nconst email = contact.properties?.email ?? \"\";\nconst submission = /^leadops-(form-[a-f0-9]{24})@example\\.com$/.exec(email)?.[1];\nconst links = task.associations?.contacts;\nif (!submission || submission !== review.submission_id || contact.archived || String(contact.id) !== review.contact_id ||\n    task.archived || String(task.id) !== review.task_id || links?.paging?.next ||\n    !Array.isArray(links?.results) || links.results.length !== 1 ||\n    String(links.results[0].id) !== review.contact_id ||\n    task.properties?.hs_task_subject !== \"[LeadOps \" + submission + \"] First contact\") {\n  throw new Error(\"The task does not belong to the expected synthetic LeadOps contact.\");\n}\nconst body = task.properties.hs_task_body;\nif (typeof body !== \"string\" || !body.includes(\"Submission: \" + submission)) {\n  throw new Error(\"The existing task body is missing the LeadOps submission marker.\");\n}\nconst header = \"LeadOps AI WhatsApp history (demo)\";\nconst footer = \"End of LeadOps AI WhatsApp history\";\nconst block = [header, review.summary, footer].join(\"\\n\");\nconst normalizedBody = body.replace(/\\r\\n/g, \"\\n\");\nconst lines = normalizedBody.split(\"\\n\");\nconst existing = lines.filter(line => line === header || line === footer);\nconst exactBlock = (\"\\n\" + normalizedBody + \"\\n\").includes(\"\\n\" + block + \"\\n\");\nconst conflict = existing.length > 0 && (existing.length !== 2 || !exactBlock);\nconst should_update = existing.length === 0;\nreturn [{json:{task_id:review.task_id, summary_id:review.summary_id, should_update, conflict, block,\n  body:should_update ? body + \"\\n\\n\" + block : body}}];"
+      }
+    },
+    {
+      "id": "f36669c4-8d6e-452c-94bd-737a939ef29b",
+      "name": "Task needs update",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e1f4aa1d-0164-45f5-b3c2-2a794ac8c476",
+              "leftValue": "={{ $json.should_update }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1612f1d0-ac93-4fab-b204-0771754ccb81",
+      "name": "Update demo task body",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -120
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ \"https://api.hubapi.com/crm/v3/objects/tasks/\" + $json.task_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { hs_task_body: $json.body } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "6450a06b-ae4b-448e-b714-17709f5de8e9",
+      "name": "Verify confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const change = $(\"Check task and prepare update\").first().json;\nif (change.should_update && (String($json.id) !== change.task_id ||\n    !$json.properties?.hs_task_body?.replace(/\\r\\n/g, \"\\n\").includes(change.block))) {\n  throw new Error(\"HubSpot did not return the sample WhatsApp history.\");\n}\nconst status = change.conflict ? \"conflict\" : change.should_update ? \"updated\" : \"already_synced\";\nreturn [{json:{status, task_id:change.task_id, summary_id:change.summary_id}}];"
+      }
+    },
+    {
+      "id": "47a09f27-6cb9-4c17-94d6-a07a328a49fd",
+      "name": "Return WhatsApp sync result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1780,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Confirmed demo review": {
+      "main": [
+        [
+          {
+            "node": "Read demo contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read demo contact": {
+      "main": [
+        [
+          {
+            "node": "Read demo task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read demo task": {
+      "main": [
+        [
+          {
+            "node": "Check task and prepare update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check task and prepare update": {
+      "main": [
+        [
+          {
+            "node": "Task needs update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task needs update": {
+      "main": [
+        [
+          {
+            "node": "Update demo task body",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update demo task body": {
+      "main": [
+        [
+          {
+            "node": "Verify confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify confirmation": {
+      "main": [
+        [
+          {
+            "node": "Return WhatsApp sync result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive sample history approval": {
+      "main": [
+        [
+          {
+            "node": "Confirmed demo review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "active": false
+}

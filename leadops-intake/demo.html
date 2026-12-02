@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeadOps AI | Solar enquiry demo</title>
+  <meta name="theme-color" content="#eef2f5">
+  <link rel="stylesheet" href="../ui/workspace.css">
+  <script src="../ui/locale.js"></script>
+  <script defer src="../ui/theme.js"></script>
+  <script defer src="/demo.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <header class="appbar">
+    <div class="wrap">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>LeadOps <em>AI</em></span></div>
+      <span class="workspace-name">Solar workspace</span>
+      <div class="header-controls">
+        <fieldset class="appearance" aria-label="Color theme">
+          <label class="theme-option" title="System theme">
+            <input type="radio" name="color-theme" value="system" aria-label="System theme" checked>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+          </label>
+          <label class="theme-option" title="Light theme">
+            <input type="radio" name="color-theme" value="light" aria-label="Light theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+          </label>
+          <label class="theme-option" title="Dark theme">
+            <input type="radio" name="color-theme" value="dark" aria-label="Dark theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 15.2A9 9 0 0 1 8.8 3.4 9 9 0 1 0 20.6 15.2Z"/></svg>
+          </label>
+        </fieldset>
+        <fieldset class="language-switcher" aria-label="Language">
+          <label class="theme-option" title="English" lang="en">
+            <input type="radio" name="site-language" value="en" aria-label="English" checked>
+            <span>EN</span>
+          </label>
+          <label class="theme-option" title="Українська" lang="uk">
+            <input type="radio" name="site-language" value="uk" aria-label="Українська">
+            <span>UK</span>
+          </label>
+        </fieldset>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="workspace" tabindex="-1">
+    <header class="hero">
+      <div class="hero-copy">
+        <h1>Enquiry intake</h1>
+        <p>Send a synthetic residential solar enquiry and review the call findings.</p>
+      </div>
+      <img class="hero-art" src="../ui/solar-roof.webp" width="968" height="599" alt="">
+    </header>
+    <section class="panel onboarding" aria-labelledby="getting-started-heading">
+      <div class="delivery-heading">
+        <h2 id="getting-started-heading">Getting started</h2>
+        <span id="workspace-mode" class="delivery-state" hidden></span>
+      </div>
+      <ol class="onboarding-steps">
+        <li>Choose a city and campaign source, then select <strong>Send demo enquiry</strong>.</li>
+        <li>Once delivery is confirmed, select <strong>Open manager review</strong> in CRM delivery.</li>
+        <li>Choose <strong>Use demo recording</strong> and <strong>Qualify recording</strong>, then review the findings before approving them.</li>
+      </ol>
+      <details id="setup">
+        <summary>Connect n8n and HubSpot</summary>
+        <p id="preview-setup" class="hint" hidden>Preview submissions and approvals stay in this demo. To send enquiries to your own HubSpot account, follow the setup steps below.</p>
+        <ol class="onboarding-steps">
+          <li>Start local n8n and open its editor. On Windows, run <code>n8n.cmd start</code>.</li>
+          <li>In HubSpot, go to <strong>Settings → Integrations → Service Keys</strong>. Create a key with access to the CRM contacts and tasks used by LeadOps. In n8n, create a <strong>HubSpot Service Key</strong> credential and assign it to the HubSpot HTTP Request nodes.</li>
+          <li>Import <code>leadops-intake/hubspot-solar-enquiry.n8n.json</code> and the summary and survey workflows listed below. Select your HubSpot credential in each workflow.</li>
+          <li>On the summary, survey, and optional WhatsApp Webhook nodes, assign a <strong>Header Auth</strong> credential with the header <code>X-LeadOps-Survey-Token</code>. Use the same secret for <code>LEADOPS_SURVEY_TOKEN</code> in your local <code>.env</code>.</li>
+          <li>Publish the workflows in n8n so LeadOps can reach their production webhook URLs.</li>
+          <li>Add <code>DEEPGRAM_API_KEY</code>, <code>LEADOPS_SUMMARY_PROVIDER=gemini</code>, and <code>GEMINI_API_KEY</code> to <code>.env</code> for call qualification. From the repository folder, start the integrated app with <code>node --env-file=.env leadops-intake/server.mjs</code>.</li>
+        </ol>
+        <p class="hint">In <code>lead-qualification/</code>, import <code>hubspot-approved-summary.n8n.json</code> and <code>hubspot-survey-sync.n8n.json</code>. Import <code>hubspot-demo-whatsapp.n8n.json</code> to try sample message history. The demo includes a staged stereo recording. You can also upload your own staged stereo WAV.</p>
+        <p class="hint">LeadOps defaults to local n8n on port 5678. For a different n8n address, configure the production webhook URLs using <code>LEADOPS_N8N_WEBHOOK</code>, <code>LEADOPS_SUMMARY_WEBHOOK</code>, <code>LEADOPS_SURVEY_WEBHOOK</code>, and <code>LEADOPS_WHATSAPP_WEBHOOK</code>.</p>
+        <p class="hint">If intake was already configured, update its Prepare solar enquiry node before using the expanded list of cities and sources. The updated workflow contains the new validation and campaign mapping.</p>
+        <p><a href="/demo/workflows/solar-enquiry.json" download="hubspot-solar-enquiry.n8n.json">Download updated intake workflow</a></p>
+        <div class="actions integration-actions">
+          <a class="integration-link" href="http://127.0.0.1:5678/" target="_blank" rel="noopener">
+            <span class="integration-logo integration-logo-n8n"><img src="../ui/n8n.svg" width="28" height="24" alt=""></span>
+            <span>Open local n8n</span>
+            <span class="integration-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="integration-link" href="https://app.hubspot.com/" target="_blank" rel="noopener">
+            <span class="integration-logo integration-logo-hubspot"><img src="../ui/hubspot.svg" width="22" height="22" alt=""></span>
+            <span>Open HubSpot</span>
+            <span class="integration-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </details>
+    </section>
+    <div class="columns">
+      <section class="panel" aria-labelledby="enquiry-heading">
+        <h2 id="enquiry-heading">Enquiry details</h2>
+        <form id="enquiry">
+          <fieldset id="fields" class="field-grid">
+            <label class="wide">Demo email <input id="email" type="email" readonly></label>
+            <div class="city-picker">
+              <label for="city-search">City</label>
+              <div class="city-combobox">
+                <input id="city-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="city-options" aria-describedby="city-search-status" placeholder="Type a city name" autocomplete="off" spellcheck="false">
+                <span class="city-chevron" aria-hidden="true"></span>
+                <div class="city-popup" hidden>
+                  <ul id="city-options" role="listbox" aria-label="City"></ul>
+                  <p id="city-search-status" class="hint" role="status" hidden></p>
+                </div>
+              </div>
+              <select id="enquiry-city" name="city" hidden>
+                <option value="Lviv" data-uk="Львів">Lviv</option>
+                <option value="Kyiv" data-uk="Київ">Kyiv</option>
+                <option value="Bucha" data-uk="Буча">Bucha</option>
+                <option value="Bila Tserkva" data-uk="Біла Церква">Bila Tserkva</option>
+                <option value="Cherkasy" data-uk="Черкаси">Cherkasy</option>
+                <option value="Chernihiv" data-uk="Чернігів">Chernihiv</option>
+                <option value="Chernivtsi" data-uk="Чернівці">Chernivtsi</option>
+                <option value="Dnipro" data-uk="Дніпро">Dnipro</option>
+                <option value="Ivano-Frankivsk" data-uk="Івано-Франківськ">Ivano-Frankivsk</option>
+                <option value="Kharkiv" data-uk="Харків">Kharkiv</option>
+                <option value="Khmelnytskyi" data-uk="Хмельницький">Khmelnytskyi</option>
+                <option value="Kropyvnytskyi" data-uk="Кропивницький">Kropyvnytskyi</option>
+                <option value="Lutsk" data-uk="Луцьк">Lutsk</option>
+                <option value="Mykolaiv" data-uk="Миколаїв">Mykolaiv</option>
+                <option value="Odesa" data-uk="Одеса">Odesa</option>
+                <option value="Poltava" data-uk="Полтава">Poltava</option>
+                <option value="Rivne" data-uk="Рівне">Rivne</option>
+                <option value="Sumy" data-uk="Суми">Sumy</option>
+                <option value="Ternopil" data-uk="Тернопіль">Ternopil</option>
+                <option value="Uzhhorod" data-uk="Ужгород">Uzhhorod</option>
+                <option value="Vinnytsia" data-uk="Вінниця">Vinnytsia</option>
+                <option value="Zaporizhzhia" data-uk="Запоріжжя">Zaporizhzhia</option>
+                <option value="Zhytomyr" data-uk="Житомир">Zhytomyr</option>
+              </select>
+            </div>
+            <label>Campaign source
+              <select name="source">
+                <option value="meta">Meta Ads</option>
+                <option value="google">Google Ads</option>
+                <option value="tiktok">TikTok Ads</option>
+                <option value="youtube">YouTube Ads</option>
+                <option value="organic_search">Organic search</option>
+                <option value="organic_social">Organic social</option>
+                <option value="referral">Referral</option>
+                <option value="email">Email campaign</option>
+                <option value="direct">Direct visit</option>
+              </select>
+            </label>
+          </fieldset>
+          <div class="actions intake-actions">
+            <button id="submit" class="primary" type="submit" disabled>Send demo enquiry</button>
+            <button id="reset" type="button" hidden>New demo enquiry</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="delivery-heading">
+        <div class="delivery-heading">
+          <h2 id="delivery-heading">CRM delivery</h2>
+          <span id="delivery-state" class="delivery-state">Awaiting enquiry</span>
+        </div>
+        <p id="result" class="delivery-description" role="status" aria-live="polite"></p>
+        <a id="delivery-hubspot-link" class="integration-link delivery-hubspot-link" href="https://app.hubspot.com/" target="_blank" rel="noopener" hidden>
+          <img src="../ui/hubspot.svg" width="17" height="17" alt="">
+          <span>Go to HubSpot</span>
+          <span class="integration-arrow" aria-hidden="true">↗</span>
+        </a>
+        <dl class="record-ids" id="record-ids" hidden>
+          <div><dt>HubSpot contact</dt><dd id="contact-id"></dd></div>
+          <div><dt>Follow-up task</dt><dd id="task-id"></dd></div>
+        </dl>
+        <a id="review-link" class="button-link" hidden>Open manager review</a>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

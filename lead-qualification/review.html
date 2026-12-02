@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeadOps AI | Manager review</title>
+  <meta name="theme-color" content="#eef2f5">
+  <link rel="stylesheet" href="../ui/workspace.css">
+  <script src="../ui/locale.js"></script>
+  <script defer src="../ui/theme.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">Skip to workspace</a>
+  <header class="appbar">
+    <div class="wrap">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>LeadOps <em>AI</em></span></div>
+      <span class="workspace-name">Solar workspace</span>
+      <div class="header-controls">
+        <fieldset class="appearance" aria-label="Color theme">
+          <label class="theme-option" title="System theme">
+            <input type="radio" name="color-theme" value="system" aria-label="System theme" checked>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+          </label>
+          <label class="theme-option" title="Light theme">
+            <input type="radio" name="color-theme" value="light" aria-label="Light theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+          </label>
+          <label class="theme-option" title="Dark theme">
+            <input type="radio" name="color-theme" value="dark" aria-label="Dark theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 15.2A9 9 0 0 1 8.8 3.4 9 9 0 1 0 20.6 15.2Z"/></svg>
+          </label>
+        </fieldset>
+        <fieldset class="language-switcher" aria-label="Language">
+          <label class="theme-option" title="English" lang="en">
+            <input type="radio" name="site-language" value="en" aria-label="English" checked>
+            <span>EN</span>
+          </label>
+          <label class="theme-option" title="Українська" lang="uk">
+            <input type="radio" name="site-language" value="uk" aria-label="Українська">
+            <span>UK</span>
+          </label>
+        </fieldset>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="workspace" tabindex="-1">
+    <nav class="review-nav" aria-label="Enquiry navigation" hidden>
+      <a id="back-to-intake" class="back-link" href="/demo">Enquiry intake</a>
+      <span id="review-preview-mode" class="delivery-state" hidden>Preview · simulated integrations</span>
+      <a id="review-hubspot-link" class="integration-link review-hubspot-link" href="https://app.hubspot.com/" target="_blank" rel="noopener" hidden>
+        <img src="../ui/hubspot.svg" width="17" height="17" alt="">
+        <span>Go to HubSpot</span>
+        <span class="integration-arrow" aria-hidden="true">↗</span>
+      </a>
+    </nav>
+    <header class="hero hero-review">
+      <div class="hero-copy">
+        <h1>Manager review</h1>
+        <p>Review the call evidence, approve the summary, and confirm a roof survey.</p>
+      </div>
+      <img class="hero-art" src="../ui/solar-roof.webp" width="968" height="599" alt="">
+    </header>
+    <div class="columns">
+      <div class="stack">
+        <section class="panel" aria-labelledby="recording-heading">
+          <h2 id="recording-heading">Call recording</h2>
+          <div class="files">
+            <div class="file-field" id="draft-label" role="group" aria-labelledby="draft-file-label">
+              <span class="file-label" id="draft-file-label">Qualification draft</span>
+              <div class="file-picker">
+                <input id="draft-file" type="file" accept=".json,application/json" hidden>
+                <button id="choose-draft-file" type="button" aria-describedby="draft-file-name">Choose file</button>
+                <span id="draft-file-name" role="status">No file selected</span>
+              </div>
+            </div>
+            <div class="file-field" role="group" aria-labelledby="audio-file-label">
+              <span class="file-label" id="audio-file-label">Call recording</span>
+              <div class="file-picker">
+                <input id="audio-file" type="file" accept="audio/*,.mp3,.wav" hidden>
+                <button id="choose-audio-file" type="button" aria-describedby="audio-file-name">Choose file</button>
+                <span id="audio-file-name" role="status">No file selected</span>
+              </div>
+            </div>
+          </div>
+          <audio id="audio" controls hidden></audio>
+          <div id="recording-actions" hidden>
+            <p class="hint">Use the demo recording or choose a staged stereo WAV with the manager on channel 1 and the lead on channel 2. Qualifying sends the recording to Deepgram and the transcript to the configured AI provider.</p>
+            <div class="actions">
+              <button id="demo-recording" type="button" disabled>Use demo recording</button>
+              <button class="primary" id="qualify-button" type="button" disabled>Qualify recording</button>
+            </div>
+          </div>
+          <p id="status" class="feedback" role="status">If this message stays visible, open this HTML file directly in your browser to enable the review controls.</p>
+        </section>
+        <section class="panel" id="evidence" hidden>
+          <h2>Qualification and evidence</h2>
+          <p id="contact"></p>
+          <fieldset id="findings" aria-label="Qualification findings"></fieldset>
+          <article id="summary-actions" hidden>
+            <button id="save-edits" type="button" disabled>Save draft changes</button>
+            <p id="edit-status" class="feedback" role="status"></p>
+            <label class="check" id="summary-approval-label"><input id="summary-approved" type="checkbox"> I reviewed these findings and quotes.</label>
+            <button class="primary" id="save-summary" type="button" disabled>Save approved summary to HubSpot</button>
+            <p id="summary-status" class="feedback" role="status"></p>
+          </article>
+        </section>
+      </div>
+      <div class="stack">
+        <form class="panel" id="review" hidden>
+          <h2>Confirm survey</h2>
+          <p>Enter the agreed date and time in Europe/Kyiv.</p>
+          <div class="schedule">
+            <label>Survey date <input id="survey-date" type="text" placeholder="YYYY-MM-DD" autocomplete="off" spellcheck="false" maxlength="10" aria-describedby="survey-date-error" required><span id="survey-date-error" class="field-error" role="alert"></span></label>
+            <label>Survey time <input id="survey-time" type="time" required></label>
+          </div>
+          <label id="review-note-label">Review note (optional) <textarea id="review-note" rows="2" maxlength="1200"></textarea></label>
+          <label class="check"><input id="lead-confirmed" type="checkbox" required> I confirmed this exact date and time with the lead.</label>
+          <button class="primary" id="confirm-button" type="submit">Download confirmed review</button>
+          <p id="confirmation-status" class="feedback" role="status"></p>
+          <button id="download-survey" type="button" hidden>Download calendar event</button>
+        </form>
+        <details class="panel" id="whatsapp-history" hidden>
+          <summary id="whatsapp-heading">WhatsApp history</summary>
+          <p>Sample conversation for this enquiry.</p>
+          <details class="integration-help">
+            <summary>Set up WhatsApp history</summary>
+            <p class="hint">This workflow saves the sample messages shown here. Live WhatsApp sync requires a separate integration.</p>
+            <ol>
+              <li>Import <code>lead-qualification/hubspot-demo-whatsapp.n8n.json</code> into n8n.</li>
+              <li>Select your HubSpot Service Key on the three HubSpot request nodes.</li>
+              <li>On the Webhook node, use Header Auth with <code>X-LeadOps-Survey-Token</code> and the same value as <code>LEADOPS_SURVEY_TOKEN</code> in your local <code>.env</code>.</li>
+              <li>Publish the workflow, then use the save button below. If you use a different n8n address, set <code>LEADOPS_WHATSAPP_WEBHOOK</code> to its production webhook URL and restart LeadOps.</li>
+            </ol>
+            <p class="hint">For live sync, import the live workflow into n8n. It saves incoming text as notes on contacts with one exact match on their configured WhatsApp number.</p>
+            <p><a href="/demo/workflows/twilio-whatsapp.json" download="hubspot-twilio-whatsapp.n8n.json">Download Twilio WhatsApp workflow</a></p>
+            <p><a href="/demo/workflows/live-whatsapp.json" download="hubspot-live-whatsapp.n8n.json">Download experimental Meta WhatsApp workflow</a></p>
+            <a href="https://docs.n8n.io/integrations/builtin/credentials/whatsapp/" target="_blank" rel="noopener">WhatsApp Business Cloud setup</a>
+          </details>
+          <ul id="whatsapp-messages"></ul>
+          <button id="save-whatsapp" type="button">Save sample WhatsApp history to HubSpot</button>
+          <p id="whatsapp-status" class="feedback" role="status"></p>
+        </details>
+        <details class="panel" id="test-call" hidden>
+          <summary id="test-call-heading">Test call</summary>
+          <p>Twilio calls the manager first. After the manager answers, it calls the configured test participant.</p>
+          <details class="integration-help">
+            <summary>Set up Twilio test calls</summary>
+            <ol>
+              <li>Set <code>TWILIO_ACCOUNT_SID</code> and <code>TWILIO_AUTH_TOKEN</code> in your local <code>.env</code>.</li>
+              <li>Set <code>LEADOPS_TEST_CALL_FROM</code> to your Twilio number. Set <code>LEADOPS_TEST_CALL_MANAGER</code> and <code>LEADOPS_TEST_CALL_LEAD</code> to two distinct test numbers in international format. On a Twilio trial, verify both recipient numbers.</li>
+              <li>Restart LeadOps, confirm that both participants are expecting the call, then choose Start test call.</li>
+            </ol>
+            <p class="hint">This test places a call without recording it. To try call qualification, use the staged recording above.</p>
+            <a href="https://www.twilio.com/docs/usage/trials/try-out-voice" target="_blank" rel="noopener">Twilio Voice setup</a>
+          </details>
+          <label class="check"><input id="test-call-confirmed" type="checkbox"> Both test participants are expecting the call.</label>
+          <button id="start-test-call" type="button" disabled>Start test call</button>
+          <p id="test-call-status" class="feedback" role="status"></p>
+        </details>
+      </div>
+    </div>
+  </main>
+  <script>
+(() => {
+  const { text: setUiText, label: setUiLabel } = window.leadopsLocale;
+  const fieldLabels = [
+    ['interest', 'Interest'],
+    ['property', 'Property'],
+    ['survey_availability', 'Survey availability'],
+    ['concern', 'Concern'],
+    ['next_action', 'Suggested next action'],
+  ];
+  const element = id => document.getElementById(id);
+  const draftFile = element('draft-file');
+  const audioFile = element('audio-file');
+  const chooseAudioFile = element('choose-audio-file');
+  const audio = element('audio');
+  const demoRecording = element('demo-recording');
+  const qualifyButton = element('qualify-button');
+  const reviewStatus = element('status');
+  const form = element('review');
+  const date = element('survey-date');
+  const time = element('survey-time');
+  const confirmed = element('lead-confirmed');
+  const confirmButton = element('confirm-button');
+  const summaryApproved = element('summary-approved');
+  const saveSummary = element('save-summary');
+  const summaryStatus = element('summary-status');
+  const saveEdits = element('save-edits');
+  const editStatus = element('edit-status');
+  const startTestCall = element('start-test-call');
+  const testCallConfirmed = element('test-call-confirmed');
+  const testCallStatus = element('test-call-status');
+  const syncStatus = element('confirmation-status');
+  const downloadSurvey = element('download-survey');
+  const linkedReview = location.pathname === '/demo/review';
+  const leadQuery = new URLSearchParams(location.search);
+  let draft;
+  let qualificationAvailable = false;
+  let crmSyncAvailable = false;
+  let audioUrl;
+  let clipEnd;
+  let selectedRecording;
+  let selectedHash;
+  let editsChanged = false;
+  let confirmedCalendar;
+  const findingEdits = new Map();
+
+  let reviewBusy = false;
+  function setReviewBusy(busy) {
+    reviewBusy = busy;
+    for (const control of [audioFile, chooseAudioFile, date, time, confirmed, confirmButton, summaryApproved, element('findings')]) {
+      control.disabled = busy;
+    }
+    demoRecording.disabled = busy || !draft;
+    qualifyButton.disabled = busy || !selectedHash;
+    saveEdits.disabled = busy || !editsChanged;
+    saveSummary.disabled = busy || !summaryApproved.checked;
+  }
+
+  function invalidateSummaryApproval() {
+    summaryApproved.checked = false;
+    saveSummary.disabled = true;
+    setUiText(summaryStatus, '');
+  }
+
+  setUiText(reviewStatus, 'Select the qualification JSON to show its evidence.');
+
+  function validFinding(finding) {
+    if (finding === null) return true;
+    const evidence = finding?.evidence;
+    return typeof finding?.value === 'string' && finding.value.trim() &&
+      evidence?.speaker === 'lead' && typeof evidence.quote === 'string' && evidence.quote.trim() &&
+      Number.isFinite(evidence.start_seconds) && evidence.start_seconds >= 0 &&
+      Number.isFinite(evidence.end_seconds) && evidence.end_seconds > evidence.start_seconds;
+  }
+
+  function timestamp(seconds) {
+    const tenths = Math.floor(seconds * 10);
+    const minutes = String(Math.floor(tenths / 600)).padStart(2, '0');
+    const remainder = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
+    return `${minutes}:${remainder}`;
+  }
+
+  function renderFindings() {
+    const findings = element('findings');
+    findings.replaceChildren();
+    for (const [field, label] of fieldLabels) {
+      const article = document.createElement('article');
+      const heading = document.createElement('h3');
+      setUiText(heading, label);
+      const finding = draft.qualification[field];
+      const value = document.createElement('p');
+      if (finding) value.textContent = finding.value;
+      else setUiText(value, 'No finding in the draft.');
+      article.append(heading, value);
+      if (finding) {
+        if (linkedReview && draft.mode === 'live' && draft.draft_id) {
+          const edit = findingEdits.get(field);
+          const input = document.createElement('textarea');
+          input.rows = 2;
+          input.maxLength = 500;
+          setUiLabel(input, 'Edit {label}', label);
+          input.value = edit?.text ?? finding.value;
+          const include = document.createElement('input');
+          include.type = 'checkbox';
+          include.checked = edit?.included ?? true;
+          input.disabled = !include.checked;
+          const includeLabel = document.createElement('label');
+          const includeText = document.createElement('span');
+          setUiText(includeText, 'Include in summary');
+          includeLabel.append(include, ' ', includeText);
+          const updateEdit = () => {
+            input.disabled = !include.checked;
+            findingEdits.set(field, { text: input.value, included: include.checked });
+            editsChanged = true;
+            saveEdits.disabled = false;
+            setUiText(editStatus, 'Unsaved changes.');
+            invalidateSummaryApproval();
+          };
+          input.addEventListener('input', updateEdit);
+          include.addEventListener('change', updateEdit);
+          value.replaceWith(input, includeLabel);
+        }
+        const { quote, start_seconds: start, end_seconds: end } = finding.evidence;
+        const evidence = document.createElement('blockquote');
+        evidence.textContent = quote;
+        const play = document.createElement('button');
+        play.type = 'button';
+        setUiText(play, 'Play from {start} · ends at {end}', { start: timestamp(start), end: timestamp(end) });
+        play.disabled = !audioUrl || audio.readyState === 0 ||
+          (linkedReview && (draft.mode !== 'live' || selectedHash !== draft.recording_sha256));
+        play.addEventListener('click', async () => {
+          if (start >= audio.duration) {
+            setUiText(reviewStatus, 'This timestamp is outside the selected recording.');
+            return;
+          }
+          try {
+            clipEnd = Math.min(end, audio.duration);
+            audio.currentTime = start;
+            await audio.play();
+          } catch {
+            clipEnd = undefined;
+            setUiText(reviewStatus, 'The selected audio could not be played.');
+          }
+        });
+        article.append(evidence, play);
+      }
+      findings.append(article);
+    }
+  }
+
+  function showDraft(imported) {
+    if (imported?.review_status !== 'pending_manager_review' ||
+        !fieldLabels.every(([field]) => validFinding(imported.qualification?.[field]))) {
+      throw new Error('Invalid qualification draft');
+    }
+    draft = imported;
+    findingEdits.clear();
+    for (const [field, text] of Object.entries(draft.edits ?? {})) {
+      findingEdits.set(field, { text: text ?? draft.qualification[field].value, included: text !== null });
+    }
+    editsChanged = false;
+    saveEdits.disabled = true;
+    setUiText(editStatus, '');
+    element('summary-actions').hidden = !linkedReview || draft.mode !== 'live' || !draft.draft_id;
+    invalidateSummaryApproval();
+    const id = draft.hubspot_contact_id;
+    if (typeof id === 'string' && /^\d+$/.test(id)) {
+      setUiText(element('contact'), 'HubSpot contact {id}', { id });
+    } else {
+      setUiText(element('contact'), 'No HubSpot contact ID in the draft.');
+    }
+    renderFindings();
+    form.hidden = linkedReview && !crmSyncAvailable;
+    element('evidence').hidden = false;
+  }
+
+  async function loadLinkedDraft() {
+    element('draft-label').hidden = true;
+    element('review-note-label').hidden = true;
+    audioFile.accept = '.wav,audio/wav';
+    setUiText(confirmButton, 'Confirm & sync');
+    setUiText(reviewStatus, 'Loading the review for this enquiry.');
+    try {
+      const response = await fetch('/demo/review/draft?' + leadQuery);
+      if (!response.ok) throw new Error('Draft unavailable');
+      const review = await response.json();
+      qualificationAvailable = review.qualification_available === true;
+      crmSyncAvailable = review.crm_sync_available === true;
+      element('recording-actions').hidden = !qualificationAvailable;
+      element('summary-approval-label').hidden = !crmSyncAvailable;
+      saveSummary.hidden = !crmSyncAvailable;
+      element('save-whatsapp').hidden = !crmSyncAvailable;
+      demoRecording.hidden = !review.demo_recording_available;
+      showDraft(review);
+      if (Array.isArray(review.whatsapp_history)) {
+        element('whatsapp-messages').replaceChildren(...review.whatsapp_history.map(message => {
+          const item = document.createElement('li');
+          item.textContent = message;
+          return item;
+        }));
+        element('whatsapp-history').hidden = false;
+      }
+      element('test-call').hidden = !review.test_call_available;
+      testCallConfirmed.disabled = !review.test_call_available || review.test_call_requested;
+      if (review.test_call_requested) {
+        setUiText(testCallStatus, 'A test call has already been requested for this enquiry. Check Twilio for its status.');
+      }
+      demoRecording.disabled = false;
+      updateRecordingControls();
+    } catch {
+      setUiText(reviewStatus, 'This demo enquiry is unavailable. Open manager review from a delivered enquiry.');
+    }
+  }
+
+  element('save-whatsapp').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const status = element('whatsapp-status');
+    button.disabled = true;
+    setUiText(status, 'Saving the sample conversation to HubSpot.');
+    try {
+      const response = await fetch('/demo/review/whatsapp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submission_id: leadQuery.get('submission_id'), approved: true }),
+      });
+      const result = await response.json();
+      const messages = {
+        updated: 'Sample WhatsApp history saved in HubSpot.',
+        already_synced: 'This sample history is already saved in HubSpot.',
+        whatsapp_conflict: 'The task already has different WhatsApp history. Review it in HubSpot.',
+        whatsapp_sync_not_configured: 'Publish the WhatsApp history workflow in n8n to enable this.',
+        survey_sync_in_progress: 'Another update is in progress for this enquiry. Try again shortly.',
+      };
+      setUiText(status, messages[response.ok ? result.status : result.error] ||
+        'The HubSpot update could not be confirmed.');
+    } catch {
+      setUiText(status, 'The HubSpot update could not be confirmed.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  testCallConfirmed.addEventListener('change', () => {
+    startTestCall.disabled = !testCallConfirmed.checked;
+  });
+
+  startTestCall.addEventListener('click', async () => {
+    if (startTestCall.disabled || !testCallConfirmed.checked) return;
+    startTestCall.disabled = true;
+    testCallConfirmed.disabled = true;
+    setUiText(testCallStatus, 'Requesting the test call.');
+    try {
+      const response = await fetch('/demo/review/test-call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submission_id: leadQuery.get('submission_id'), confirmed: true }),
+      });
+      const result = await response.json();
+      if (response.ok && result.status === 'requested') {
+        setUiText(testCallStatus, 'Twilio accepted the request. Answer the call on the manager phone.');
+      } else if (response.ok && result.status === 'already_requested') {
+        setUiText(testCallStatus, 'A test call was already requested for this enquiry.');
+      } else if (result.error === 'test_call_rejected') {
+        setUiText(testCallStatus, 'Twilio rejected the call. Check the Twilio console before retrying.');
+        testCallConfirmed.checked = false;
+        testCallConfirmed.disabled = false;
+      } else {
+        throw new Error('Call unconfirmed');
+      }
+    } catch {
+      setUiText(testCallStatus, 'The call could not be confirmed. Check the Twilio call log before trying another enquiry.');
+    }
+  });
+
+  for (const [input, button, name] of [
+    [draftFile, element('choose-draft-file'), element('draft-file-name')],
+    [audioFile, chooseAudioFile, element('audio-file-name')],
+  ]) {
+    button.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => {
+      const file = input.files[0];
+      if (file) setUiText(name, '{filename}', { filename: file.name });
+      else setUiText(name, 'No file selected');
+    });
+  }
+
+  draftFile.addEventListener('change', async () => {
+    const [file] = draftFile.files;
+    draft = null;
+    form.reset();
+    form.hidden = true;
+    element('evidence').hidden = true;
+    setUiText(reviewStatus, '');
+    if (!file) return;
+    try {
+      const imported = JSON.parse(await file.text());
+      if (draftFile.files[0] !== file) return;
+      showDraft(imported);
+    } catch {
+      if (draftFile.files[0] === file) setUiText(reviewStatus, 'Choose a valid pending qualification JSON file.');
+    }
+  });
+
+  function updateRecordingControls() {
+    if (!linkedReview || !draft) return;
+    const live = draft.mode === 'live';
+    const matching = live && selectedHash === draft.recording_sha256;
+    qualifyButton.disabled = reviewBusy || !selectedHash;
+    setUiText(qualifyButton, live ? 'Qualify replacement recording' : 'Qualify recording');
+    if (!live) {
+      setUiText(reviewStatus, qualificationAvailable
+        ? 'Showing sample findings. Select a stereo WAV to qualify a recording.'
+        : 'Showing sample findings. Recording qualification is available once the AI and transcription providers are configured.');
+    } else if (matching) {
+      setUiText(qualifyButton, 'Requalify this recording');
+      setUiText(reviewStatus, qualificationAvailable
+        ? 'Original recording attached. You can play the cited excerpts. Requalifying replaces this draft and its edits.'
+        : 'Original recording attached. You can play the cited excerpts.');
+    } else if (selectedRecording) {
+      setUiText(reviewStatus, qualificationAvailable
+        ? 'This WAV differs from the saved draft. Choose the original to play its citations, or qualify this WAV to replace the draft.'
+        : 'This WAV differs from the saved draft. Choose the original to play its citations.');
+    } else {
+      setUiText(reviewStatus, 'Saved draft restored. To play its citations, attach the original WAV.');
+    }
+  }
+
+  async function selectRecording(file) {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    selectedRecording = file;
+    selectedHash = undefined;
+    audioUrl = file ? URL.createObjectURL(file) : null;
+    if (audioUrl) audio.src = audioUrl;
+    else audio.removeAttribute('src');
+    audio.load();
+    audio.hidden = !audioUrl;
+    confirmed.checked = false;
+    if (draft) renderFindings();
+    if (!linkedReview) return;
+    qualifyButton.disabled = true;
+    if (file) {
+      if (file.size > 20 * 1024 * 1024) {
+        setUiText(reviewStatus, 'Choose a stereo WAV no larger than 20 MiB.');
+        return;
+      }
+      try {
+        const bytes = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        if (file !== selectedRecording) return;
+        selectedHash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+      } catch {
+        if (file === selectedRecording) setUiText(reviewStatus, 'Could not read this recording. Select the WAV again.');
+        return;
+      }
+    }
+    updateRecordingControls();
+    if (draft) renderFindings();
+  }
+
+  audioFile.addEventListener('change', () => selectRecording(audioFile.files[0]));
+
+  demoRecording.addEventListener('click', async () => {
+    setReviewBusy(true);
+    setUiText(reviewStatus, 'Loading the staged demo recording.');
+    try {
+      const response = await fetch('/demo/review/sample.wav');
+      if (response.status === 404) {
+        const { error } = await response.json();
+        setUiText(reviewStatus, error === 'demo_recording_missing'
+          ? 'The demo recording is missing. Choose a WAV or generate the sample from the setup guide.'
+          : 'Restart LeadOps to enable the demo recording, or choose a WAV.');
+        return;
+      }
+      if (!response.ok) throw new Error('Demo recording unavailable');
+      const recording = await response.blob();
+      audioFile.value = '';
+      await selectRecording(recording);
+      setUiText(element('audio-file-name'), 'Demo recording selected');
+    } catch {
+      setUiText(reviewStatus, 'The demo recording could not be loaded. You can choose a WAV instead.');
+    } finally {
+      setReviewBusy(false);
+    }
+  });
+
+  qualifyButton.addEventListener('click', async () => {
+    const file = selectedRecording;
+    if (!file || !draft || qualifyButton.disabled) return;
+    if (file.size > 20 * 1024 * 1024) {
+      setUiText(reviewStatus, 'Choose a stereo WAV no larger than 20 MiB.');
+      return;
+    }
+    setReviewBusy(true);
+    confirmed.checked = false;
+    setUiText(syncStatus, '');
+    setUiText(reviewStatus, 'Transcribing and qualifying the call…');
+    try {
+      const response = await fetch('/demo/review/qualify?' + leadQuery, {
+        method: 'POST',
+        headers: { 'Content-Type': 'audio/wav' },
+        body: file,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const messages = {
+          invalid_stereo_wav: 'Choose a stereo WAV with the manager and lead on separate channels.',
+          request_too_large: 'Choose a stereo WAV no larger than 20 MiB.',
+          qualification_not_configured: 'Check the transcription and AI keys in the local server configuration.',
+          qualification_in_progress: 'Another recording is being qualified. Try again shortly.',
+          survey_sync_in_progress: 'A HubSpot update is in progress. Try again shortly.',
+        };
+        setUiText(reviewStatus, messages[result.error] ?? 'Qualification failed. Check the local server log and try again.');
+        return;
+      }
+      showDraft(result);
+      updateRecordingControls();
+    } catch {
+      setUiText(reviewStatus, 'Qualification failed. Check the local server log and try again.');
+    } finally {
+      setReviewBusy(false);
+    }
+  });
+
+  summaryApproved.addEventListener('change', () => {
+    saveSummary.disabled = !summaryApproved.checked;
+  });
+
+  async function persistEdits() {
+    if (!editsChanged) return;
+    const edits = Object.fromEntries([...findingEdits].map(([field, edit]) =>
+      [field, edit.included ? edit.text.trim() : null]));
+    if (Object.values(edits).includes('')) {
+      throw new Error('Enter text for each included finding, or uncheck it.');
+    }
+    const response = await fetch('/demo/review/draft', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ submission_id: leadQuery.get('submission_id'), draft_id: draft.draft_id, revision: draft.revision, edits }),
+    });
+    if (response.status === 409) throw new Error('This draft changed. Reload the enquiry to review the current version.');
+    if (!response.ok) throw new Error('Could not save your draft changes. Try again.');
+    draft.revision = (await response.json()).revision;
+    editsChanged = false;
+    setUiText(editStatus, 'Draft changes saved for this enquiry.');
+  }
+
+  saveEdits.addEventListener('click', async () => {
+    setReviewBusy(true);
+    try {
+      await persistEdits();
+    } catch (error) {
+      setUiText(editStatus, error.message);
+    } finally {
+      setReviewBusy(false);
+    }
+  });
+
+  saveSummary.addEventListener('click', async () => {
+    if (!summaryApproved.checked || draft?.mode !== 'live' || !draft.draft_id) return;
+    setReviewBusy(true);
+    setUiText(summaryStatus, 'Saving the approved summary to HubSpot.');
+    try {
+      await persistEdits();
+    } catch (error) {
+      setUiText(editStatus, error.message);
+      setUiText(summaryStatus, '');
+      setReviewBusy(false);
+      return;
+    }
+    try {
+      const response = await fetch('/demo/review/summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          submission_id: leadQuery.get('submission_id'),
+          draft_id: draft.draft_id,
+          approved: true,
+          revision: draft.revision,
+        }),
+      });
+      const result = await response.json();
+      if (response.ok && result.status === 'updated') {
+        setUiText(summaryStatus, 'Approved call summary saved in HubSpot.');
+      } else if (response.ok && result.status === 'already_synced') {
+        setUiText(summaryStatus, 'This approved summary is already saved in HubSpot.');
+      } else {
+        const messages = {
+          summary_conflict: 'A different approved summary already exists. Review the task in HubSpot.',
+          recording_draft_unavailable: 'This draft was replaced. Reload the enquiry to review its current draft.',
+          draft_edits_changed: 'This draft has newer edits. Reload the enquiry before approving.',
+          qualification_in_progress: 'A recording is being qualified for this enquiry. Reload when it finishes.',
+          summary_sync_not_configured: 'Publish the approved-summary workflow in n8n to enable this action.',
+          summary_not_publishable: 'This draft has no findings to save or exceeds the summary limit.',
+          invalid_summary_edit: 'Each included edit must have between 1 and 500 characters.',
+          survey_sync_in_progress: 'A HubSpot update is in progress. Try again shortly.',
+        };
+        setUiText(summaryStatus, messages[result.error] ?? 'The HubSpot summary update could not be confirmed.');
+      }
+    } catch {
+      setUiText(summaryStatus, 'The HubSpot summary update could not be confirmed.');
+    } finally {
+      setReviewBusy(false);
+    }
+  });
+
+  audio.addEventListener('emptied', () => { clipEnd = undefined; });
+  audio.addEventListener('ended', () => { clipEnd = undefined; });
+  audio.addEventListener('timeupdate', () => {
+    if (clipEnd === undefined || audio.currentTime < clipEnd) return;
+    const end = clipEnd;
+    clipEnd = undefined;
+    audio.pause();
+    audio.currentTime = end;
+  });
+  audio.addEventListener('loadedmetadata', () => { if (draft) renderFindings(); });
+  audio.addEventListener('error', () => { setUiText(reviewStatus, 'The browser could not load this recording.'); });
+  function clearSurveyConfirmation() {
+    confirmed.checked = false;
+    confirmedCalendar = undefined;
+    downloadSurvey.hidden = true;
+    setUiText(syncStatus, '');
+  }
+  const dateError = element('survey-date-error');
+  function clearDateError() {
+    date.removeAttribute('aria-invalid');
+    setUiText(dateError, '');
+  }
+  function showDateError() {
+    date.setAttribute('aria-invalid', 'true');
+    setUiText(dateError, 'Enter a valid survey date in YYYY-MM-DD format.');
+    date.focus();
+  }
+  function surveyDateValue() {
+    const value = date.value.trim();
+    const dotted = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+    const iso = dotted ? dotted[3] + '-' + dotted[2] + '-' + dotted[1] : value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso.startsWith('0000')) return;
+    const day = new Date(iso + 'T00:00:00Z');
+    if (!Number.isNaN(day.valueOf()) && day.toISOString().slice(0, 10) === iso) return iso;
+  }
+  date.addEventListener('input', () => {
+    clearDateError();
+    clearSurveyConfirmation();
+  });
+  date.addEventListener('invalid', event => {
+    event.preventDefault();
+    showDateError();
+  });
+  form.addEventListener('reset', clearDateError);
+  time.addEventListener('input', clearSurveyConfirmation);
+
+  downloadSurvey.addEventListener('click', () => {
+    if (!confirmedCalendar) return;
+    const url = URL.createObjectURL(new Blob([confirmedCalendar], { type: 'text/calendar' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'leadops-roof-survey.ics';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  async function syncSurvey(surveyDate) {
+    setReviewBusy(true);
+    setUiText(syncStatus, 'Syncing the confirmed survey to HubSpot.');
+    try {
+      const response = await fetch('/demo/review/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          submission_id: leadQuery.get('submission_id'),
+          confirmed: confirmed.checked,
+          survey: { date: surveyDate, time: time.value },
+        }),
+      });
+      const result = await response.json();
+      if (response.ok && ['updated', 'already_synced'].includes(result.status) && typeof result.calendar === 'string') {
+        confirmedCalendar = result.calendar;
+        downloadSurvey.hidden = false;
+      }
+      if (response.ok && result.status === 'updated') {
+        setUiText(syncStatus, 'Survey confirmation saved in HubSpot.');
+      } else if (response.ok && result.status === 'already_synced') {
+        setUiText(syncStatus, 'This survey time is already saved in HubSpot.');
+      } else if (result.error === 'survey_confirmation_conflict') {
+        setUiText(syncStatus, 'This task already has a different survey time. Check the task in HubSpot.');
+      } else if (result.error === 'survey_sync_not_configured') {
+        setUiText(syncStatus, 'Survey sync is unavailable until the n8n webhook is configured.');
+      } else if (result.error === 'survey_sync_in_progress') {
+        setUiText(syncStatus, 'A sync is already in progress for this enquiry. Try again shortly.');
+      } else if (result.error === 'ambiguous_survey_time') {
+        setUiText(syncStatus, 'This Kyiv time is skipped or occurs twice when the clocks change. Confirm a different time.');
+      } else {
+        throw new Error('Sync unconfirmed');
+      }
+      if (response.ok && ['updated', 'already_synced'].includes(result.status) && !result.calendar) {
+        setUiText(syncStatus, 'Restart LeadOps to enable the calendar download.');
+      }
+    } catch {
+      setUiText(syncStatus, 'HubSpot sync could not be confirmed. Check n8n and try again.');
+    } finally {
+      setReviewBusy(false);
+    }
+  }
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!draft || !form.checkValidity() || !confirmed.checked) return;
+    const surveyDate = surveyDateValue();
+    if (!surveyDate) {
+      showDateError();
+      return;
+    }
+    if (linkedReview) {
+      await syncSurvey(surveyDate);
+      return;
+    }
+    const result = {
+      ...draft,
+      review_status: 'survey_confirmed',
+      survey: {
+        date: surveyDate,
+        time: time.value,
+        time_zone: 'Europe/Kyiv',
+        confirmed_by_manager_at: new Date().toISOString(),
+        review_note: element('review-note').value.trim(),
+      },
+    };
+    const outputUrl = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = outputUrl;
+    link.download = 'confirmed-survey.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(outputUrl), 1000);
+    setUiText(reviewStatus, 'Confirmed review exported. The JSON file is ready for handoff.');
+  });
+  if (linkedReview) {
+    element('back-to-intake').closest('nav').hidden = false;
+    fetch('/demo/mode')
+      .then(response => response.ok ? response.json() : null)
+      .then(config => {
+        element('review-hubspot-link').hidden = config?.mode !== 'integrated';
+        element('review-preview-mode').hidden = config?.mode !== 'preview';
+      })
+      .catch(() => {});
+    loadLinkedDraft();
+  }
+})();
+  </script>
+</body>
+</html>

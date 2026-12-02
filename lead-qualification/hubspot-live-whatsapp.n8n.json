@@ -1,0 +1,471 @@
+{
+  "name": "LeadOps AI - Live inbound WhatsApp to HubSpot",
+  "nodes": [
+    {
+      "name": "WhatsApp messages",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "position": [
+        0,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000001",
+      "webhookId": "4c1a2c24-ad46-45ea-85b5-f5a713a18d8d"
+    },
+    {
+      "name": "Validate text messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const seen = new Set();\nreturn $input.all().flatMap(({ json: event }, index) => {\n  if (event.field !== 'messages' || event.messaging_product !== 'whatsapp' || !Array.isArray(event.messages)) return [];\n  return event.messages.flatMap(message => {\n    if (message?.type !== 'text' || typeof message.text?.body !== 'string' ||\n        !message.text.body.trim() || message.text.body.length > 4096 ||\n        typeof message.id !== 'string' || !/^wamid\\.[A-Za-z0-9_+\\/=-]{1,250}$/.test(message.id) ||\n        typeof message.from !== 'string' || !/^[1-9]\\d{7,14}$/.test(message.from) ||\n        typeof message.timestamp !== 'string' || !/^\\d{9,10}$/.test(message.timestamp) || seen.has(message.id)) return [];\n    seen.add(message.id);\n    return [{ json: {\n      sender: '+' + message.from, message_id: message.id,\n      timestamp: new Date(Number(message.timestamp) * 1000).toISOString(), body: message.text.body,\n    }, pairedItem: { item: index } }];\n  });\n});"
+      },
+      "position": [
+        220,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000002"
+    },
+    {
+      "name": "Process one message",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "position": [
+        440,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000003"
+    },
+    {
+      "name": "Find matching contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'leadops_whatsapp_number', operator: 'EQ', value: $json.sender }] }], properties: ['leadops_whatsapp_number'], limit: 2 }) }}"
+      },
+      "position": [
+        660,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000004"
+    },
+    {
+      "name": "Check contact match",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const lookup = $input.first().json;\nconst message = $('Process one message').item.json;\nif (!Array.isArray(lookup.results) || !Number.isSafeInteger(lookup.total)) {\n  throw new Error('HubSpot returned an invalid contact search response.');\n}\nconst [contact] = lookup.results;\nconst matched = lookup.total === 1 && !lookup.paging?.next && lookup.results.length === 1 &&\n  !contact.archived && /^\\d+$/.test(String(contact.id)) && contact.properties?.leadops_whatsapp_number === message.sender;\nreturn [{ json: { ...message, matched, contact_id: matched ? String(contact.id) : null } }];"
+      },
+      "position": [
+        880,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000005"
+    },
+    {
+      "name": "One contact matched?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "One contact matched?",
+              "leftValue": "={{ $json.matched }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1100,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000006"
+    },
+    {
+      "name": "List contact notes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.hubapi.com/crm/v4/objects/contacts/' + $json.contact_id + '/associations/notes?limit=100' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "position": [
+        1320,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000007"
+    },
+    {
+      "name": "Check associated note IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nif (!Array.isArray(response.results) || response.paging?.next || response.results.length > 100 ||\n    response.results.some(entry => !/^\\d+$/.test(String(entry.toObjectId)) ||\n      (typeof entry.toObjectId === 'number' && !Number.isSafeInteger(entry.toObjectId)))) {\n  throw new Error('Unable to verify all contact notes. Review the contact in HubSpot before retrying.');\n}\nconst noteIds = [...new Set(response.results.map(entry => String(entry.toObjectId)))];\nreturn [{ json: { note_ids: noteIds, has_notes: noteIds.length > 0 } }];"
+      },
+      "position": [
+        1540,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000008"
+    },
+    {
+      "name": "Has existing notes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Has existing notes?",
+              "leftValue": "={{ $json.has_notes }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1760,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000009"
+    },
+    {
+      "name": "Read linked notes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/notes/batch/read",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: ['hs_note_body'], inputs: $json.note_ids.map(id => ({ id })) }) }}"
+      },
+      "position": [
+        1980,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000010"
+    },
+    {
+      "name": "Prepare note",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const message = $('Check contact match').item.json;\nconst { note_ids } = $('Check associated note IDs').item.json;\nconst marker = 'LeadOps WhatsApp message: ' + message.message_id;\nlet notes = [];\nif (note_ids.length) {\n  const response = $input.first().json;\n  notes = response.results;\n  const returned = Array.isArray(notes) && new Set(notes.map(note => String(note.id)));\n  if (!returned || response.numErrors || response.errors?.length ||\n      returned.size !== note_ids.length || !note_ids.every(id => returned.has(id))) {\n    throw new Error('Unable to verify existing contact notes.');\n  }\n}\nconst alreadySaved = notes.some(note => {\n  const body = note.properties?.hs_note_body;\n  return typeof body === 'string' && body.startsWith(marker + '<br>');\n});\nconst escaped = message.body.replace(/[&<>\"']/g, char => ({\n  '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;'\n})[char]).replace(/\\r\\n?|\\n/g, '<br>');\nreturn [{ json: { should_create: !alreadySaved, marker, payload: {\n  properties: { hs_timestamp: message.timestamp, hs_note_body: marker + '<br>' + escaped },\n  associations: [{ to: { id: message.contact_id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 202 }] }],\n} } }];"
+      },
+      "position": [
+        2200,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000011"
+    },
+    {
+      "name": "New message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "New message?",
+              "leftValue": "={{ $json.should_create }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        2420,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000012"
+    },
+    {
+      "name": "Create HubSpot note",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/notes",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}"
+      },
+      "position": [
+        2640,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000013"
+    },
+    {
+      "name": "Verify note saved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const note = $input.first().json;\nconst { marker } = $('Prepare note').item.json;\nif (!/^\\d+$/.test(String(note.id)) || !note.properties?.hs_note_body?.startsWith(marker + '<br>')) {\n  throw new Error('HubSpot did not confirm the WhatsApp note. Check the contact in HubSpot before retrying.');\n}\nreturn [{ json: { status: 'created', note_id: String(note.id) } }];"
+      },
+      "position": [
+        2860,
+        0
+      ],
+      "id": "ae9833e6-f554-40af-a02b-000000000014"
+    }
+  ],
+  "connections": {
+    "WhatsApp messages": {
+      "main": [
+        [
+          {
+            "node": "Validate text messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate text messages": {
+      "main": [
+        [
+          {
+            "node": "Process one message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process one message": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Find matching contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find matching contact": {
+      "main": [
+        [
+          {
+            "node": "Check contact match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check contact match": {
+      "main": [
+        [
+          {
+            "node": "One contact matched?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One contact matched?": {
+      "main": [
+        [
+          {
+            "node": "List contact notes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process one message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List contact notes": {
+      "main": [
+        [
+          {
+            "node": "Check associated note IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check associated note IDs": {
+      "main": [
+        [
+          {
+            "node": "Has existing notes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has existing notes?": {
+      "main": [
+        [
+          {
+            "node": "Read linked notes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read linked notes": {
+      "main": [
+        [
+          {
+            "node": "Prepare note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare note": {
+      "main": [
+        [
+          {
+            "node": "New message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New message?": {
+      "main": [
+        [
+          {
+            "node": "Create HubSpot note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process one message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create HubSpot note": {
+      "main": [
+        [
+          {
+            "node": "Verify note saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify note saved": {
+      "main": [
+        [
+          {
+            "node": "Process one message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {},
+  "tags": []
+}

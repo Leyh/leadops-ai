@@ -1,0 +1,12 @@
+on_http_request:
+  - expressions:
+      - "!(req.method == 'POST' && req.url.path == '/webhook/leadops-twilio-whatsapp')"
+    actions:
+      - type: deny
+  - expressions:
+      - "req.url.path == '/webhook/leadops-twilio-whatsapp'"
+    actions:
+      - type: verify-webhook
+        config:
+          provider: twilio
+          secret: "${secrets.get('leadops', 'twilio-auth-token')}"

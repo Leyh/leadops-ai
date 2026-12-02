@@ -1,0 +1,11 @@
+{
+  "submission_id": "demo-solar-001",
+  "name": "Тестова заявка",
+  "city": "Львів",
+  "phone": "+1 (202) 555-0148",
+  "utm": {
+    "source": "meta",
+    "medium": "paid_social",
+    "campaign": "solar_lviv_demo"
+  }
+}

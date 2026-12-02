@@ -1,0 +1,69 @@
+{
+  "name": "LeadOps AI — demo intake",
+  "nodes": [
+    {
+      "id": "4b4da2f9-cc39-490a-a798-4b97eccc1400",
+      "name": "Receive demo lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "09032297-32ca-4c88-ac9b-604c814dd366",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadops-demo",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "c8acbf76-c74d-446a-a706-e474961a0e4d",
+      "name": "Store demo lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8787/leads",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "7d258901-ad30-43d7-a723-2e4b4c677456",
+      "name": "Return result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [520, 0],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Receive demo lead": {
+      "main": [[{ "node": "Store demo lead", "type": "main", "index": 0 }]]
+    },
+    "Store demo lead": {
+      "main": [[{ "node": "Return result", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

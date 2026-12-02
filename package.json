@@ -1,0 +1,16 @@
+{
+  "name": "leadops-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Evidence-backed lead qualification and CRM handoff for a residential solar demo.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "demo": "node leadops-intake/preview.mjs",
+    "start": "node --env-file-if-exists=.env leadops-intake/server.mjs",
+    "test": "node --test lead-qualification/verify.mjs lead-qualification/verify-live-whatsapp.mjs leadops-intake/verify.mjs"
+  }
+}
